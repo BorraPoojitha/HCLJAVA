@@ -17,6 +17,7 @@ public class Product {
   private String name;
 
   @NotNull(message = "quantity is required..")
+  @Min(value = 0, message = "quantity cannot be negative..")
     private Integer qty;
 
   @NotNull(message = "price is reqr.........")
