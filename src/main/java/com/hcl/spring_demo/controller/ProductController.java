@@ -3,7 +3,6 @@ package com.hcl.spring_demo.controller;
 import com.hcl.spring_demo.model.Product;
 import com.hcl.spring_demo.model.ProductPatchRequest;
 import com.hcl.spring_demo.repository.ProductRepository;
-import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
@@ -11,14 +10,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Validated
 @RestController
 @RequestMapping("/products")
 public class ProductController {
@@ -109,15 +106,6 @@ public class ProductController {
 
         productRepository.delete(existingProduct);
         return ResponseEntity.ok("product deleted");
-    }
-
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Map<String, String>> handleConstraintViolation(
-            ConstraintViolationException exception) {
-        Map<String, String> errors = new HashMap<>();
-        exception.getConstraintViolations().forEach(violation ->
-                errors.put(violation.getPropertyPath().toString(), violation.getMessage()));
-        return ResponseEntity.badRequest().body(errors);
     }
 
     private Map<String, String> validationErrors(BindingResult result) {
