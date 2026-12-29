@@ -1,0 +1,83 @@
+{
+  "info": {
+    "name": "FakeStore Product CRUD",
+    "description": "Postman requests and assertions for the FakeStore-shaped Spring Boot API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "productId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "GET all seeded products",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns all 20 seeded products in FakeStore shape', function () { pm.response.to.have.status(200); const products = pm.response.json(); pm.expect(products).to.have.lengthOf(20); const first = products[0]; pm.expect(Object.keys(first)).to.eql(['id','title','price','description','category','image','rating']); pm.expect(first.id).to.eql(1); pm.expect(first.title).to.eql('Fjallraven - Foldsack No. 1 Backpack, Fits 15 Laptops'); pm.expect(Object.keys(first.rating)).to.eql(['rate','count']); });"] } }]
+    },
+    {
+      "name": "GET product by ID",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products/1" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns product 1 with nested rating', function () { pm.response.to.have.status(200); const product = pm.response.json(); pm.expect(product.id).to.eql(1); pm.expect(product.rating).to.have.keys('rate','count'); });"] } }]
+    },
+    {
+      "name": "POST create product",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman CRUD Product\",\n  \"price\": 24.5,\n  \"description\": \"Product created by the Postman collection\",\n  \"category\": \"electronics\",\n  \"image\": \"https://example.com/postman-product.png\",\n  \"rating\": { \"rate\": 4.2, \"count\": 12 }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/products" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('creates a product with HTTP 201 and exact JSON fields', function () { pm.response.to.have.status(201); const product = pm.response.json(); pm.expect(Object.keys(product)).to.eql(['id','title','price','description','category','image','rating']); pm.expect(product.rating.rate).to.eql(4.2); pm.collectionVariables.set('productId', product.id); });"] } }]
+    },
+    {
+      "name": "GET created product",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('gets the product created above', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('productId'))); });"] } }]
+    },
+    {
+      "name": "PUT replace product",
+      "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman CRUD Product Updated\",\n  \"price\": 29.99,\n  \"description\": \"Full replacement from Postman\",\n  \"category\": \"electronics\",\n  \"image\": \"https://example.com/updated-product.png\",\n  \"rating\": { \"rate\": 4.5, \"count\": 15 }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('updates every product field', function () { pm.response.to.have.status(200); const product = pm.response.json(); pm.expect(product.title).to.eql('Postman CRUD Product Updated'); pm.expect(product.rating.count).to.eql(15); });"] } }]
+    },
+    {
+      "name": "PATCH update selected fields",
+      "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Postman PATCH Product\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('patches only supplied fields', function () { pm.response.to.have.status(200); const product = pm.response.json(); pm.expect(product.title).to.eql('Postman PATCH Product'); pm.expect(product.price).to.eql(29.99); });"] } }]
+    },
+    {
+      "name": "GET paginated products",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products/pagination?page=0&size=5" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns a Spring Data page', function () { pm.response.to.have.status(200); const page = pm.response.json(); pm.expect(page.content).to.have.lengthOf(5); pm.expect(page.page.totalElements).to.be.at.least(20); pm.expect(page.page.totalPages).to.be.at.least(4); });"] } }]
+    },
+    {
+      "name": "POST rejects invalid product",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \" \",\n  \"price\": -3,\n  \"description\": \"\",\n  \"category\": \"electronics\",\n  \"image\": \"https://example.com/product.png\",\n  \"rating\": { \"rate\": 6, \"count\": -1 }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/products" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns validation details for invalid POST', function () { pm.response.to.have.status(400); const body = pm.response.json(); pm.expect(body.validationErrors).to.have.property('title'); pm.expect(body.validationErrors).to.have.property('price'); pm.expect(body.validationErrors['rating.rate']).to.exist; });"] } }]
+    },
+    {
+      "name": "PUT rejects invalid product",
+      "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"\",\n  \"price\": -1,\n  \"description\": \"description\",\n  \"category\": \"electronics\",\n  \"image\": \"https://example.com/product.png\",\n  \"rating\": { \"rate\": 4, \"count\": 10 }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns validation details for invalid PUT', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().validationErrors).to.have.property('title'); });"] } }]
+    },
+    {
+      "name": "PATCH rejects invalid rating",
+      "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"rating\": { \"rate\": 6, \"count\": -1 }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns validation details for invalid PATCH', function () { pm.response.to.have.status(400); const errors = pm.response.json().validationErrors; pm.expect(errors['rating.rate']).to.exist; pm.expect(errors['rating.count']).to.exist; });"] } }]
+    },
+    {
+      "name": "Pagination rejects invalid size",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products/pagination?page=0&size=0" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('rejects an invalid page size', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().validationErrors).to.have.property('size'); });"] } }]
+    },
+    {
+      "name": "DELETE rejects nonpositive ID",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/products/0" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('rejects a nonpositive product ID', function () { pm.response.to.have.status(400); pm.expect(pm.response.json().validationErrors).to.have.property('id'); });"] } }]
+    },
+    {
+      "name": "DELETE created product",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('deletes and returns the product JSON', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('productId'))); });"] } }]
+    },
+    {
+      "name": "GET deleted product returns 404",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('uses the global not-found response', function () { pm.response.to.have.status(404); const error = pm.response.json(); pm.expect(error.status).to.eql(404); pm.expect(error.path).to.include('/products/'); });"] } }]
+    }
+  ]
+}

@@ -9,16 +9,12 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
-import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/products")
@@ -30,20 +26,18 @@ public class ProductController {
         this.productRepository = productRepository;
     }
 
-    @PostMapping
-    public ResponseEntity<?> save(@Valid @RequestBody Product product, BindingResult result) {
-        Map<String, String> errors = validationErrors(result);
-        if (!errors.isEmpty()) {
-            return ResponseEntity.badRequest().body(errors);
-        }
-
-        Product savedProduct = productRepository.save(product);
-        return ResponseEntity.status(HttpStatus.CREATED).body(savedProduct);
+    @GetMapping
+    public List<Product> getAllProducts() {
+        return productRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
     }
 
-    @GetMapping
-    public List<Product> findAll() {
-        return productRepository.findAll();
+    @GetMapping("/pagination")
+    public Page<Product> getProductsPage(
+            @Min(value = 0, message = "page must be zero or greater")
+            @RequestParam(defaultValue = "0") int page,
+            @Min(value = 1, message = "size must be at least 1")
+            @RequestParam(defaultValue = "10") int size) {
+        return productRepository.findAll(PageRequest.of(page, size, Sort.by("id")));
     }
 
     @GetMapping("/{id}")
@@ -52,93 +46,66 @@ public class ProductController {
         return findProduct(id);
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<?> updateProduct(
-            @Positive(message = "id must be positive") @PathVariable Integer id,
-            @Valid @RequestBody Product product,
-            BindingResult result) {
-        Map<String, String> errors = validationErrors(result);
-        if (!errors.isEmpty()) {
-            return ResponseEntity.badRequest().body(errors);
-        }
+    @PostMapping
+    public ResponseEntity<Product> createProduct(@Valid @RequestBody Product product) {
+        product.setId(null);
+        Product saved = productRepository.save(product);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
 
-        Product existingProduct = findProduct(id);
-        existingProduct.setName(product.getName());
-        existingProduct.setQty(product.getQty());
-        existingProduct.setPrice(product.getPrice());
-        return ResponseEntity.ok(productRepository.save(existingProduct));
+    @PutMapping("/{id}")
+    public Product updateProduct(
+            @Positive(message = "id must be positive") @PathVariable Integer id,
+            @Valid @RequestBody Product replacement) {
+        Product existing = findProduct(id);
+        existing.setTitle(replacement.getTitle());
+        existing.setPrice(replacement.getPrice());
+        existing.setDescription(replacement.getDescription());
+        existing.setCategory(replacement.getCategory());
+        existing.setImage(replacement.getImage());
+        existing.setRating(replacement.getRating());
+        return productRepository.save(existing);
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<?> patchProduct(
+    public Product patchProduct(
             @Positive(message = "id must be positive") @PathVariable Integer id,
-            @Valid @RequestBody ProductPatchRequest patch,
-            BindingResult result) {
-        Map<String, String> errors = validationErrors(result);
-        if (!errors.isEmpty()) {
-            return ResponseEntity.badRequest().body(errors);
-        }
-
-        Product existingProduct = findProduct(id);
-        if (patch.getName() != null) {
-            existingProduct.setName(patch.getName());
-        }
-        if (patch.getQty() != null) {
-            existingProduct.setQty(patch.getQty());
-        }
-        if (patch.getPrice() != null) {
-            existingProduct.setPrice(patch.getPrice());
-        }
-        return ResponseEntity.ok(productRepository.save(existingProduct));
+            @Valid @RequestBody ProductPatchRequest patch) {
+        Product existing = findProduct(id);
+        if (patch.getTitle() != null) existing.setTitle(patch.getTitle());
+        if (patch.getPrice() != null) existing.setPrice(patch.getPrice());
+        if (patch.getDescription() != null) existing.setDescription(patch.getDescription());
+        if (patch.getCategory() != null) existing.setCategory(patch.getCategory());
+        if (patch.getImage() != null) existing.setImage(patch.getImage());
+        if (patch.getRating() != null) existing.setRating(patch.getRating());
+        return productRepository.save(existing);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteProductById(
+    public ResponseEntity<Product> deleteProduct(
             @Positive(message = "id must be positive") @PathVariable Integer id) {
-        Product existingProduct = findProduct(id);
-        productRepository.delete(existingProduct);
-        return ResponseEntity.ok("product deleted");
+        Product existing = findProduct(id);
+        productRepository.delete(existing);
+        return ResponseEntity.ok(existing);
     }
 
     @GetMapping("/search")
-    public List<Product> searchProductByName(@RequestParam String name) {
-        return productRepository.findByName(name);
+    public List<Product> searchByTitle(@RequestParam String title) {
+        return productRepository.findByTitle(title);
     }
 
     @GetMapping("/search/contains")
-    public List<Product> findAllByNameContainingIgnoreCase(@RequestParam String name) {
-        return productRepository.findByNameContainingIgnoreCase(name);
+    public List<Product> searchTitleContaining(@RequestParam String title) {
+        return productRepository.findByTitleContainingIgnoreCase(title);
     }
 
-    @GetMapping("/search/filter")
-    public List<Product> searchByNameAndPrice(
-            @RequestParam String name,
-            @RequestParam Double price) {
-        return productRepository.findByNameAndPrice(name, price);
-    }
-
-    @GetMapping("/pagination")
-    public Page<Product> getProducts(
-            @Min(value = 0, message = "page must not be negative")
-            @RequestParam(defaultValue = "0") int page,
-            @Min(value = 1, message = "size must be at least 1")
-            @RequestParam(defaultValue = "3") int size) {
-        return productRepository.findAll(PageRequest.of(page, size));
+    @GetMapping("/category/{category}")
+    public List<Product> findByCategory(@PathVariable String category) {
+        return productRepository.findByCategoryIgnoreCase(category);
     }
 
     private Product findProduct(Integer id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ProductNotFoundException("Product not found with id " + id));
-    }
-
-    private Map<String, String> validationErrors(BindingResult result) {
-        Map<String, String> errors = new HashMap<>();
-        for (FieldError error : result.getFieldErrors()) {
-            errors.put(error.getField(), error.getDefaultMessage());
-        }
-        for (ObjectError error : result.getGlobalErrors()) {
-            errors.put(error.getObjectName(), error.getDefaultMessage());
-        }
-        return errors;
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 }

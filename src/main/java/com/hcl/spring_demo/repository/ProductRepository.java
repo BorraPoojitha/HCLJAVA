@@ -7,11 +7,9 @@ import java.util.List;
 
 public interface ProductRepository extends JpaRepository<Product, Integer> {
 
-    List<Product> findByName(String name);
+    List<Product> findByTitle(String title);
 
-    List<Product> findByPrice(Double price);
+    List<Product> findByTitleContainingIgnoreCase(String title);
 
-    List<Product> findByNameAndPrice(String name, Double price);
-
-    List<Product> findByNameContainingIgnoreCase(String name);
+    List<Product> findByCategoryIgnoreCase(String category);
 }
